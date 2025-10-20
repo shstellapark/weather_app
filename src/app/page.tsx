@@ -1,103 +1,143 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { WeatherSearch } from "@/components/weather-search";
+import { WeatherCard } from "@/components/weather-card";
+import { WeatherData } from "@/types/weather";
+import { OneCallResponse } from "@/types/weather";
+import { getFiveDayDailySummary } from "@/lib/weather-api";
+import { WeeklyForecast } from "@/components/weekly-forecast";
+import { HourlyForecast } from "@/components/hourly-forecast";
+import { getNext24hHourly } from "@/lib/weather-api";
+import { AlertCircle, Loader2 } from "lucide-react";
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [weekly, setWeekly] = useState<OneCallResponse | null>(null);
+  const [hourly, setHourly] = useState<import("@/types/weather").HourlySummary[] | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const handleWeatherData = async (data: WeatherData) => {
+    setWeatherData(data);
+    setError(null);
+    try {
+      const daily = await getFiveDayDailySummary(data.coord.lat, data.coord.lon);
+      setWeekly({
+        lat: data.coord.lat,
+        lon: data.coord.lon,
+        timezone: 'local',
+        timezone_offset: 0,
+        daily: daily.map(d => ({
+          dt: d.dt,
+          sunrise: d.dt,
+          sunset: d.dt,
+          moonrise: d.dt,
+          moonset: d.dt,
+          moon_phase: 0,
+          temp: { day: (d.temp_min + d.temp_max)/2, min: d.temp_min, max: d.temp_max, night: d.temp_min, eve: d.temp_max, morn: d.temp_min },
+          feels_like: { day: (d.temp_min + d.temp_max)/2, night: d.temp_min, eve: d.temp_max, morn: d.temp_min },
+          pressure: 0,
+          humidity: 0,
+          wind_speed: 0,
+          wind_deg: 0,
+          weather: [{ id: 0, main: d.main, description: d.description, icon: d.icon }],
+          clouds: 0,
+          pop: 0,
+          uvi: 0,
+        }))
+      });
+      // 시간별(다음 24시간)
+      const next24 = await getNext24hHourly(data.coord.lat, data.coord.lon);
+      setHourly(next24);
+    } catch (e) {
+      console.warn('5일 예보 로딩 실패', e);
+      setWeekly(null);
+      setHourly(null);
+    }
+  };
+
+  const handleError = (errorMessage: string) => {
+    setError(errorMessage);
+    setWeatherData(null);
+  };
+
+  const handleLoading = (loading: boolean) => {
+    setIsLoading(loading);
+  };
+
+  return (
+    <div className="bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
+      <div className="container mx-auto max-w-4xl py-8">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
+            🌤️ Weather App
+          </h1>
+          <p className="text-gray-600 dark:text-gray-300">
+            실시간 날씨 정보를 확인하세요
+          </p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        {/* Search Section */}
+        <WeatherSearch
+          onWeatherData={handleWeatherData}
+          onError={handleError}
+          onLoading={handleLoading}
+        />
+
+        {/* Loading State */}
+        {isLoading && (
+          <Card className="mb-6">
+            <CardContent className="flex items-center justify-center py-8">
+              <Loader2 className="w-8 h-8 animate-spin mr-3" />
+              <span>날씨 정보를 가져오는 중...</span>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Error State */}
+        {error && (
+          <Card className="mb-6 border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950">
+            <CardContent className="flex items-center gap-3 py-4">
+              <AlertCircle className="w-5 h-5 text-red-500" />
+              <span className="text-red-700 dark:text-red-300">{error}</span>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Weather Data */}
+        {weatherData && (
+          <div className="mb-6">
+            <WeatherCard data={weatherData} />
+          </div>
+        )}
+
+        {weekly && (
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle>5일 예보</CardTitle>
+              <CardDescription>
+                선택한 지역의 5일 간 일별 요약 예보입니다
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <WeeklyForecast forecast={weekly} />
+            </CardContent>
+          </Card>
+        )}
+
+        {hourly && (
+          <div className="mb-6">
+            <CardHeader className="px-0">
+              <CardTitle>시간별 예보 (24시간)</CardTitle>
+            </CardHeader>
+            <HourlyForecast items={hourly} />
+          </div>
+        )}
+
+      </div>
     </div>
   );
 }
